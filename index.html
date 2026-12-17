@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>生物基礎：異物の侵入阻止と自然免疫（インタラクティブ教材）</title>
+<style>
+  :root {
+    --primary: #8b1e24;
+    --primary-light: #fdf2f2;
+    --accent: #1a73e8;
+    --accent-light: #eef6fc;
+    --bg: #f4f6f9;
+    --text: #2c3e50;
+    --border: #dce1e7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* 左サイドバー */
+  .sidebar {
+    width: 280px;
+    background: #ffffff;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px;
+    flex-shrink: 0;
+  }
+  .brand {
+    font-size: 1.1em;
+    font-weight: bold;
+    color: var(--primary);
+    border-bottom: 2px solid var(--primary);
+    padding-bottom: 10px;
+    margin-bottom: 15px;
+  }
+  .progress-box {
+    background: var(--bg);
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+  }
+  .progress-bar-bg {
+    width: 100%;
+    height: 10px;
+    background: #dce1e7;
+    border-radius: 5px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: #2e7d32;
+    transition: width 0.3s;
+  }
+  .nav-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    overflow-y: auto;
+    flex-grow: 1;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.95em;
+    transition: background 0.2s;
+  }
+  .nav-item:hover { background: var(--bg); }
+  .nav-item.active {
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: bold;
+  }
+  .nav-item input[type="checkbox"] {
+    margin-right: 10px;
+    transform: scale(1.2);
+    cursor: pointer;
+  }
+
+  /* メインエリア */
+  .main-wrapper {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 上部ツールバー */
+  .topbar {
+    background: #ffffff;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tool-group {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .btn {
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 0.9em;
+    font-weight: bold;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: #f0f0f0; }
+  .btn-red {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .btn-red:hover { background: #a8282f; }
+  .btn-blue {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn-blue:hover { background: #1557b0; }
+
+  /* コンテンツ表示領域 */
+  .content-area {
+    padding: 30px 40px;
+    overflow-y: auto;
+    flex-grow: 1;
+  }
+  .section {
+    display: none;
+    max-width: 920px;
+    margin: 0 auto;
+    background: #fff;
+    padding: 35px 45px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+  }
+  .section.active { display: block; }
+
+  h1 {
+    color: var(--primary);
+    font-size: 1.8em;
+    margin-top: 0;
+    border-bottom: 3px solid var(--primary);
+    padding-bottom: 10px;
+  }
+  h2 {
+    font-size: 1.3em;
+    color: var(--text);
+    margin-top: 25px;
+  }
+  p, li {
+    font-size: 1.1em;
+    line-height: 1.7;
+  }
+
+  /* 赤シート（穴埋め）単語 */
+  .blank {
+    color: #d93025;
+    font-weight: bold;
+    background: #fff0f0;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border-bottom: 2px solid #d93025;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-block;
+  }
+  body.hide-blanks .blank:not(.revealed) {
+    background: #d93025;
+    color: transparent;
+    user-select: none;
+  }
+  body.hide-blanks .blank:not(.revealed)::after {
+    content: "？";
+    color: #fff;
+    font-size: 0.85em;
+  }
+
+  /* ボックス類 */
+  .card {
+    background: var(--primary-light);
+    border-left: 5px solid var(--primary);
+    padding: 15px 20px;
+    border-radius: 6px;
+    margin: 15px 0;
+  }
+  .quiz-card {
+    background: var(--accent-light);
+    border-left: 5px solid var(--accent);
+    padding: 15px 20px;
+    border-radius: 6px;
+    margin: 20px 0;
+  }
+  .teacher-note {
+    display: none;
+    background: #fffbe6;
+    border: 1px dashed #d4b106;
+    padding: 12px 18px;
+    border-radius: 6px;
+    margin: 15px 0;
+    font-size: 0.95em;
+    color: #614700;
+  }
+  body.show-notes .teacher-note { display: block; }
+
+  /* テーブル */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 12px 15px;
+    text-align: left;
+  }
+  th {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  /* 自然免疫ステップUI */
+  .step-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 15px;
+  }
+  .step-tab {
+    flex: 1;
+    padding: 12px;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    text-align: center;
+  }
+  .step-tab.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .step-panel {
+    display: none;
+    background: #fafafa;
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 8px;
+  }
+  .step-panel.active { display: block; }
+
+  /* インタラクティブ4択問題 */
+  .choice-btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 12px 15px;
+    margin: 8px 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 1em;
+  }
+  .choice-btn:hover { background: var(--bg); }
+  .choice-btn.correct { background: #e8f5e9; border-color: #2e7d32; color: #1b5e20; font-weight: bold; }
+  .choice-btn.wrong { background: #ffebee; border-color: #c62828; color: #b71c1c; }
+
+  /* タイマー */
+  .timer-display {
+    font-size: 2.5em;
+    font-weight: bold;
+    color: var(--primary);
+    text-align: center;
+    margin: 15px 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 下部ナビゲーション */
+  .bottom-nav {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<!-- 左サイドバー -->
+<div class="sidebar">
+  <div>
+    <div class="brand">🧬 生物基礎：PART 14<br><span style="font-size:0.8em; color:#555;">異物の侵入阻止と自然免疫</span></div>
+    <div class="progress-box">
+      <div style="display:flex; justify-content:space-between; font-size:0.85em; font-weight:bold;">
+        <span>授業の達成度</span>
+        <span id="progress-text">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <ul class="nav-list" id="nav-list">
+    <li class="nav-item active" onclick="goSection(0)">
+      <input type="checkbox" onclick="event.stopPropagation(); updateProgress()"> 0. 導入：全体像
+    </li>
+    <li class="nav-item" onclick="goSection(1)">
+      <input type="checkbox" onclick="event.stopPropagation(); updateProgress()"> 1. 物理的防御
+    </li>
+    <li class="nav-item" onclick="goSection(2)">
+      <input type="checkbox" onclick="event.stopPropagation(); updateProgress()"> 2. 化学的防御
+    </li>
+    <li class="nav-item" onclick="goSection(3)">
+      <input type="checkbox" onclick="event.stopPropagation(); updateProgress()"> 3. 免疫の器官と細胞
+    </li>
+    <li class="nav-item" onclick="goSection(4)">
+      <input type="checkbox" onclick="event.stopPropagation(); updateProgress()"> 4. 自然免疫のしくみ
+    </li>
+    <li class="nav-item" onclick="goSection(5)">
+      <input type="checkbox" onclick="event.stopPropagation(); updateProgress()"> 5. 図解チェッククイズ
+    </li>
+    <li class="nav-item" onclick="goSection(6)">
+      <input type="checkbox" onclick="event.stopPropagation(); updateProgress()"> 6. 演習＆総仕上げテスト
+    </li>
+  </ul>
+
+  <div style="font-size:0.8em; color:#777; text-align:center; margin-top:10px;">
+    ※赤字をクリックすると個別に開閉できます
+  </div>
+</div>
+
+<!-- メインエリア -->
+<div class="main-wrapper">
+  <!-- 上部ツールバー -->
+  <div class="topbar">
+    <div class="tool-group">
+      <button class="btn btn-red" id="toggle-red-btn" onclick="toggleRedSheet()">🟥 赤シート：OFF（すべて表示）</button>
+      <button class="btn" onclick="resetRevealed()">↺ 隠した単語をリセット</button>
+    </div>
+    <div class="tool-group">
+      <button class="btn" id="toggle-note-btn" onclick="toggleNotes()">💡 講師用メモ：OFF</button>
+    </div>
+  </div>
+
+  <!-- コンテンツ領域 -->
+  <div class="content-area">
+
+    <!-- セクション0：導入 -->
+    <div class="section active">
+      <h1>0. 体の防衛システム「生体防御」の全体像</h1>
+      <div class="teacher-note">
+        <b>【講師トーク例】</b>「今日は体をひとつのお城にたとえてイメージしよう。まず城壁や堀で外敵を入れないようにするのが前半の『異物の侵入阻止』。それでも壁を乗り越えてきた敵を城内の兵士が迎え撃つのが後半の『自然免疫』だよ！」
+      </div>
+      <p>私たちの周りには、目に見えない細菌やウイルスなどの病原体（＝<b>異物</b>）がたくさん存在します。これらから体を守る2段構えの仕組みを <span class="blank" onclick="reveal(this)">生体防御</span> といいます。</p>
+
+      <div class="card">
+        <h2>第1段階：異物の侵入阻止（城壁・堀の役割）</h2>
+        <p>そもそも体の中に異物を入れないようにブロックする仕組み（<b>物理的防御</b>・<b>化学的防御</b>）。</p>
+      </div>
+
+      <div class="card">
+        <h2>第2段階：免疫（城内の兵士による迎撃）</h2>
+        <p>防御をすり抜けて体内に侵入した異物を <span class="blank" onclick="reveal(this)">非自己</span> と認識して排除する仕組み。<br>
+        まずは、過去の経験に関係なくすぐさま駆けつける初期対応部隊の <span class="blank" onclick="reveal(this)">自然免疫</span> が働きます！</p>
+      </div>
+
+      <div class="bottom-nav">
+        <span></span>
+        <button class="btn btn-blue" onclick="goSection(1)">次へ：1. 物理的防御 ▶</button>
+      </div>
+    </div>
+
+    <!-- セクション1：物理的防御 -->
+    <div class="section">
+      <h1>1. 異物の侵入阻止①：物理的防御（POINT 1）</h1>
+      <div class="teacher-note">
+        <b>【指導ポイント】</b>気管の繊毛は「肺側ではなく口側（のど側）へ押し出す」ことと、下の「考えてみよう！」の記述理由（ウイルスは生きた細胞でしか増えられない）を生徒に質問して引き出しましょう。
+      </div>
+      <p>壁やホウキのように、物理的な構造や動きで異物の侵入を防ぐ仕組みです。</p>
+      <ul>
+        <li><b>皮膚の <span class="blank" onclick="reveal(this)">角質</span>（角質層）</b>：死んだ細胞からなる硬いバリア。新しい細胞ができると <b>垢（あか）</b> として剥がれ落ち、付着した菌も一緒に捨てられます。</li>
+        <li><b>気管や消化管の <span class="blank" onclick="reveal(this)">粘膜</span>（粘液）</b>：ネバネバした粘液で異物を絡めとります。</li>
+        <li><b>気管の <span class="blank" onclick="reveal(this)">繊毛</span>（せんもう）</b>：細かい毛の運動で、異物を <span class="blank" onclick="reveal(this)">口側（のど側）</span> へ押し出して排出します（※肺側ではありません！）。</li>
+      </ul>
+
+      <div class="quiz-card">
+        <p style="margin-top:0;"><b>✏️ 考えてみよう！1（記述問題対策）</b><br>
+        皮膚の角質層が「死細胞」であることは、特にウイルスによる感染を防ぐために意味があるといわれます。なぜでしょうか？</p>
+        <button class="btn btn-blue" onclick="document.getElementById('ans-1').style.display='block'">模範解答を表示する</button>
+        <p id="ans-1" style="display:none; margin-bottom:0; margin-top:10px; background:#fff; padding:10px; border-radius:6px;">
+          <b>【解答】</b>ウイルスは <span class="blank" onclick="reveal(this)">生きた細胞</span> に侵入しないと増殖できないため、死細胞である角質層では増殖できないから。
+        </p>
+      </div>
+
+      <div class="bottom-nav">
+        <button class="btn" onclick="goSection(0)">◀ 前へ</button>
+        <button class="btn btn-blue" onclick="goSection(2)">次へ：2. 化学的防御 ▶</button>
+      </div>
+    </div>
+
+    <!-- セクション2：化学的防御 -->
+    <div class="section">
+      <h1>2. 異物の侵入阻止②：化学的防御（POINT 1）</h1>
+      <div class="teacher-note">
+        <b>【指導ポイント】</b>大問77のひっかけ選択肢（カタラーゼ×→リゾチーム○、弱アルカリ性×→弱酸性○）をここで先回りして伝えておくと、後の問題演習がスムーズになります。
+      </div>
+      <p>酵素や酸などの化学物質の力で、細菌やウイルスを溶かしたり破壊したりする仕組みです。</p>
+
+      <table>
+        <tr>
+          <th>場所・分泌物</th>
+          <th>働く物質・性質</th>
+          <th>働き</th>
+        </tr>
+        <tr>
+          <td>汗・だ液・涙</td>
+          <td><span class="blank" onclick="reveal(this)">リゾチーム</span>（酵素）</td>
+          <td>細菌の <b>細胞壁</b> を溶かす</td>
+        </tr>
+        <tr>
+          <td>皮膚の表面</td>
+          <td><span class="blank" onclick="reveal(this)">ディフェンシン</span>（タンパク質）</td>
+          <td>細菌の <b>細胞膜</b> を壊す</td>
+        </tr>
+        <tr>
+          <td>皮膚・粘膜の表面</td>
+          <td><span class="blank" onclick="reveal(this)">弱酸性</span> に保たれている</td>
+          <td>酸に弱い細菌の侵入を防ぐ</td>
+        </tr>
+        <tr>
+          <td>胃の中</td>
+          <td><span class="blank" onclick="reveal(this)">胃酸</span>（強酸性）</td>
+          <td>食物に含まれる細菌やウイルスを破壊する</td>
+        </tr>
+      </table>
+
+      <div class="card">
+        <b>⚠️ テストのひっかけ注意！（大問77対策）</b>
+        <ul style="margin-bottom:0;">
+          <li>汗やだ液の酵素は「カタラーゼ（×）」ではなく <span class="blank" onclick="reveal(this)">リゾチーム（○）</span>！</li>
+          <li>体表は「弱アルカリ性（×）」ではなく <span class="blank" onclick="reveal(this)">弱酸性（○）</span>！</li>
+        </ul>
+      </div>
+
+      <div class="bottom-nav">
+        <button class="btn" onclick="goSection(1)">◀ 前へ</button>
+        <button class="btn btn-blue" onclick="goSection(3)">次へ：3. 免疫の器官と細胞 ▶</button>
+      </div>
+    </div>
+
+    <!-- セクション3：免疫に関わる器官と細胞 -->
+    <div class="section">
+      <h1>3. 免疫に関わる器官と細胞（POINT 2 ＆ やってみよう！2）</h1>
+      <div class="teacher-note">
+        <b>【指導ポイント】</b>B細胞＝骨髄（Bone marrow）、T細胞＝胸腺（Thymus）の頭文字で覚えさせると定着率が上がります。樹形図は「赤シートモード」にして生徒に口頭で答えさせましょう。
+      </div>
+
+      <h2>① どこで生まれ、どこで育つ？（3つの重要器官）</h2>
+      <ul>
+        <li><b><span class="blank" onclick="reveal(this)">骨髄</span>（こつずい）</b>：すべての血球が <span class="blank" onclick="reveal(this)">造血幹細胞</span> からつくられる場所。<b>B細胞</b> はそのまま骨髄（<b>B</b>one marrow）で成熟します。</li>
+        <li><b><span class="blank" onclick="reveal(this)">胸腺</span>（きょうせん）</b>：心臓の少し上にある器官。骨髄でつくられた <span class="blank" onclick="reveal(this)">T細胞</span> が移動して成熟・分化する場所（<b>T</b>hymus）。</li>
+        <li><b><span class="blank" onclick="reveal(this)">リンパ節</span></b>：リンパ管がところどころ豆粒のように膨らんだ部分（関所）。多くのリンパ球が集まり、リンパ液中の異物を取り除きます。</li>
+      </ul>
+
+      <h2>② 血球の分類ツリー（やってみよう！2）</h2>
+      <div class="card" style="line-height: 2.1;">
+        <b>血球</b>（すべて骨髄の <span class="blank" onclick="reveal(this)">造血幹細胞</span> から誕生）<br>
+        ├── 赤血球（酸素の運搬）<br>
+        ├── 血小板（血液凝固）<br>
+        └── <span class="blank" onclick="reveal(this)">白血球</span>（免疫の主役！）<br>
+           ├── <b>【<span class="blank" onclick="reveal(this)">食細胞</span>】</b>異物を取り込み分解（＝ <span class="blank" onclick="reveal(this)">食作用</span> ）<br>
+           │   ⇒ <span class="blank" onclick="reveal(this)">好中球</span> ・ <span class="blank" onclick="reveal(this)">マクロファージ</span> ・ <span class="blank" onclick="reveal(this)">樹状細胞</span><br>
+           └── <b>【<span class="blank" onclick="reveal(this)">リンパ球</span>】</b>精鋭部隊<br>
+              ⇒ <b>NK（ナチュラルキラー）細胞</b> ・ <span class="blank" onclick="reveal(this)">B細胞</span> ・ <span class="blank" onclick="reveal(this)">T細胞</span>
+      </div>
+
+      <div class="bottom-nav">
+        <button class="btn" onclick="goSection(2)">◀ 前へ</button>
+        <button class="btn btn-blue" onclick="goSection(4)">次へ：4. 自然免疫のしくみ ▶</button>
+      </div>
+    </div>
+
+    <!-- セクション4：自然免疫のしくみ -->
+    <div class="section">
+      <h1>4. 自然免疫のしくみ（POINT 3）</h1>
+      <div class="teacher-note">
+        <b>【指導ポイント】</b>下の「STEP 1〜4」のタブを順番にクリックしながら、トゲが刺さったときの体内のドラマを順番に説明してあげてください。特に「単球→マクロファージ」の変化が頻出です。
+      </div>
+      <p><b>定義</b>：過去の異物の侵入の有無に関わらず、食細胞による食作用やNK細胞による攻撃で、すぐさま応答する免疫を <span class="blank" onclick="reveal(this)">自然免疫</span> といいます。</p>
+
+      <p style="font-size:0.95em; color:#555;">▼ ボタンをクリックして体内の反応を順番に追ってみよう！</p>
+      <div class="step-tabs">
+        <div class="step-tab active" onclick="showStep(0)">STEP 1：発見と通報</div>
+        <div class="step-tab" onclick="showStep(1)">STEP 2：炎症の発生</div>
+        <div class="step-tab" onclick="showStep(2)">STEP 3：援軍の突入</div>
+        <div class="step-tab" onclick="showStep(3)">STEP 4：感染細胞の排除</div>
+      </div>
+
+      <div class="step-panel active">
+        <h3>STEP 1：発見と通報</h3>
+        <p>細菌やウイルスが体内に侵入すると、<span class="blank" onclick="reveal(this)">マクロファージ</span> や好中球、樹状細胞などの食細胞が、異物に共通する特徴を認識して <span class="blank" onclick="reveal(this)">食作用</span> を行います。<br>
+        異物を取り込んだマクロファージは、周りの細胞に働きかけて「敵が来たぞ！」と知らせます。</p>
+      </div>
+
+      <div class="step-panel">
+        <h3>STEP 2：炎症の発生</h3>
+        <p>マクロファージの働きにより、現場の <b>毛細血管が拡張</b> して血流量が増え、血しょうが染み出しやすくなります。<br>
+        その結果、患部が <b>熱をもって赤く腫れます</b>。この現象を <span class="blank" onclick="reveal(this)">炎症</span> といいます。</p>
+      </div>
+
+      <div class="step-panel">
+        <h3>STEP 3：援軍の突入（単球の変身！）</h3>
+        <p>炎症が起きた組織では、広がった血管の隙間から <span class="blank" onclick="reveal(this)">好中球</span> や <b>単球</b> が血管から組織へ移動します。<br>
+        ★重要：<b>単球は血管から外に出ると <span class="blank" onclick="reveal(this)">マクロファージ</span> に分化</b>し、好中球とともに食作用で異物を処理します。</p>
+      </div>
+
+      <div class="step-panel">
+        <h3>STEP 4：感染細胞の排除</h3>
+        <p>細胞の中に入り込んだウイルスは食細胞では食べられません。<br>
+        リンパ球の一種である <span class="blank" onclick="reveal(this)">NK（ナチュラルキラー）細胞</span> は、<span class="blank" onclick="reveal(this)">ウイルス</span> に感染した細胞やがん細胞、移植された他人の細胞などを見分けて直接攻撃し、死滅させて排除します。</p>
+      </div>
+
+      <div class="bottom-nav">
+        <button class="btn" onclick="goSection(3)">◀ 前へ</button>
+        <button class="btn btn-blue" onclick="goSection(5)">次へ：5. 図解チェッククイズ ▶</button>
+      </div>
+    </div>
+
+    <!-- セクション5：図解チェッククイズ -->
+    <div class="section">
+      <h1>5. 確認クイズ：やってみよう！3（細胞の名称）</h1>
+      <div class="teacher-note">
+        <b>【指導ポイント】</b>問題集（4枚目）の図と見比べながら、〔1〕〜〔3〕にどの細胞が入るかを生徒さんに口頭で答えてもらい、クリックして答え合わせをしましょう。
+      </div>
+      <p>問題集の「3 やってみよう！」の図を見て、〔1〕〜〔3〕に入る細胞名を答えよう！（ボタンをクリックで正解表示）</p>
+
+      <div class="quiz-card">
+        <p><b>〔1〕</b> 毛細血管から組織へ移動して、食作用で異物を食べる白血球は？</p>
+        <button class="btn btn-blue" onclick="this.nextElementSibling.style.display='inline-block'">答えを見る</button>
+        <span style="display:none; font-weight:bold; color:#d93025; margin-left:15px; font-size:1.2em;">好中球</span>
+      </div>
+
+      <div class="quiz-card">
+        <p><b>〔2〕</b> 異物を取り込んで周りの細胞に働きかけ、炎症を引き起こす細胞（単球が分化）は？</p>
+        <button class="btn btn-blue" onclick="this.nextElementSibling.style.display='inline-block'">答えを見る</button>
+        <span style="display:none; font-weight:bold; color:#d93025; margin-left:15px; font-size:1.2em;">マクロファージ</span>
+      </div>
+
+      <div class="quiz-card">
+        <p><b>〔3〕</b> ウイルスに感染した細胞を見つけ次第、直接攻撃するリンパ球は？</p>
+        <button class="btn btn-blue" onclick="this.nextElementSibling.style.display='inline-block'">答えを見る</button>
+        <span style="display:none; font-weight:bold; color:#d93025; margin-left:15px; font-size:1.2em;">NK（ナチュラルキラー）細胞</span>
+      </div>
+
+      <div class="bottom-nav">
+        <button class="btn" onclick="goSection(4)">◀ 前へ</button>
+        <button class="btn btn-blue" onclick="goSection(6)">次へ：6. 演習＆総仕上げテスト ▶</button>
+      </div>
+    </div>
+
+    <!-- セクション6：演習＆総仕上げテスト -->
+    <div class="section">
+      <h1>6. 実践演習タイム ＆ 総仕上げテスト</h1>
+      <div class="teacher-note">
+        <b>【指導ポイント】</b>まずタイマーをスタートして問題集の「STEP 1 と 例題15」を4分で解かせます。その後、下のインタラクティブ確認テスト（大問77〜80の重要ポイント）を一緒にクリックしながら解いて締めくくりましょう！
+      </div>
+
+      <div class="card" style="text-align:center;">
+        <h2 style="margin-top:0;">⏱️ 問題集演習タイマー（STEP 1 ＆ 例題15）</h2>
+        <p style="margin:5px 0;">制限時間4分で解いてみよう！漢字ミス（繊毛・骨髄・胸腺・炎症）に注意！</p>
+        <div class="timer-display" id="timer">04:00</div>
+        <div>
+          <button class="btn btn-red" onclick="startTimer()">▶ スタート</button>
+          <button class="btn" onclick="stopTimer()">⏸ ストップ</button>
+          <button class="btn" onclick="resetTimer()">↺ リセット</button>
+        </div>
+      </div>
+
+      <h2>🎯 大問77〜80 突破！確認ミニテスト（クリックして回答）</h2>
+
+      <div class="quiz-card">
+        <p><b>Q1（大問77対策）. 異物の侵入阻止について「正しい説明」はどれ？</b></p>
+        <button class="choice-btn" onclick="checkChoice(this, true, 'q1-fb')">① 皮膚の表面が死んだ細胞によって覆われており、病原体の侵入を物理的に防ぐ。</button>
+        <button class="choice-btn" onclick="checkChoice(this, false, 'q1-fb')">② 気管に多数の繊毛が存在し、病原体を肺側へ移動させる。</button>
+        <button class="choice-btn" onclick="checkChoice(this, false, 'q1-fb')">③ 汗やだ液に含まれているカタラーゼという酵素で、体表の病原体を溶解する。</button>
+        <button class="choice-btn" onclick="checkChoice(this, false, 'q1-fb')">④ 体表が弱アルカリ性に保たれており、病原体の侵入を防いでいる。</button>
+        <p id="q1-fb" style="font-weight:bold; margin-bottom:0;"></p>
+      </div>
+
+      <div class="quiz-card">
+        <p><b>Q2（大問78・79対策）. 骨髄でつくられたあと、心臓の少し上の「胸腺」へ移動して成熟するリンパ球はどれ？</b></p>
+        <button class="choice-btn" onclick="checkChoice(this, false, 'q2-fb')">① B細胞</button>
+        <button class="choice-btn" onclick="checkChoice(this, true, 'q2-fb')">② T細胞</button>
+        <button class="choice-btn" onclick="checkChoice(this, false, 'q2-fb')">③ マクロファージ</button>
+        <p id="q2-fb" style="font-weight:bold; margin-bottom:0;"></p>
+      </div>
+
+      <div class="bottom-nav">
+        <button class="btn" onclick="goSection(5)">◀ 前へ</button>
+        <button class="btn btn-red" onclick="alert('お疲れさまでした！次回は「獲得免疫」に進みます！')">🎉 今日の授業を完了する</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // セクション切り替え
+  const sections = document.querySelectorAll('.section');
+  const navItems = document.querySelectorAll('.nav-item');
+
+  function goSection(index) {
+    sections.forEach(s => s.classList.remove('active'));
+    navItems.forEach(n => n.classList.remove('active'));
+    sections[index].classList.add('active');
+    navItems[index].classList.add('active');
+    document.querySelector('.content-area').scrollTop = 0;
+  }
+
+  // 進捗バー更新
+  function updateProgress() {
+    const checkboxes = document.querySelectorAll('#nav-list input[type="checkbox"]');
+    const checked = document.querySelectorAll('#nav-list input[type="checkbox"]:checked').length;
+    const percent = Math.round((checked / checkboxes.length) * 100);
+    document.getElementById('progress-bar').style.width = percent + '%';
+    document.getElementById('progress-text').textContent = percent + '%';
+  }
+
+  // 赤シート機能
+  let isRedSheetOn = false;
+  function toggleRedSheet() {
+    isRedSheetOn = !isRedSheetOn;
+    document.body.classList.toggle('hide-blanks', isRedSheetOn);
+    const btn = document.getElementById('toggle-red-btn');
+    if (isRedSheetOn) {
+      btn.textContent = '🟥 赤シート：ON（重要語句を隠し中）';
+    } else {
+      btn.textContent = '🟥 赤シート：OFF（すべて表示）';
+    }
+  }
+
+  function reveal(el) {
+    el.classList.toggle('revealed');
+  }
+
+  function resetRevealed() {
+    document.querySelectorAll('.blank').forEach(b => b.classList.remove('revealed'));
+  }
+
+  // 講師メモ切替
+  let isNoteOn = false;
+  function toggleNotes() {
+    isNoteOn = !isNoteOn;
+    document.body.classList.toggle('show-notes', isNoteOn);
+    document.getElementById('toggle-note-btn').textContent = isNoteOn ? '💡 講師用メモ：ON（表示中）' : '💡 講師用メモ：OFF';
+  }
+
+  // 自然免疫ステップ切替
+  function showStep(stepIndex) {
+    const tabs = document.querySelectorAll('.step-tab');
+    const panels = document.querySelectorAll('.step-panel');
+    tabs.forEach(t => t.classList.remove('active'));
+    panels.forEach(p => p.classList.remove('active'));
+    tabs[stepIndex].classList.add('active');
+    panels[stepIndex].classList.add('active');
+  }
+
+  // タイマー機能
+  let timerSeconds = 240;
+  let timerInterval = null;
+
+  function updateTimerDisplay() {
+    const m = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+    const s = String(timerSeconds % 60).padStart(2, '0');
+    document.getElementById('timer').textContent = `${m}:${s}`;
+  }
+
+  function startTimer() {
+    if (timerInterval) return;
+    timerInterval = setInterval(() => {
+      if (timerSeconds > 0) {
+        timerSeconds--;
+        updateTimerDisplay();
+      } else {
+        stopTimer();
+        alert('4分経過しました！答え合わせに移りましょう。');
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  function resetTimer() {
+    stopTimer();
+    timerSeconds = 240;
+    updateTimerDisplay();
+  }
+
+  // ミニテスト判定
+  function checkChoice(btn, isCorrect, feedbackId) {
+    const parent = btn.parentElement;
+    parent.querySelectorAll('.choice-btn').forEach(b => {
+      b.classList.remove('correct', 'wrong');
+    });
+    const fb = document.getElementById(feedbackId);
+    if (isCorrect) {
+      btn.classList.add('correct');
+      fb.style.color = '#1b5e20';
+      fb.textContent = '⭕ 正解！完璧です！';
+    } else {
+      btn.classList.add('wrong');
+      fb.style.color = '#b71c1c';
+      fb.textContent = '❌ おしい！ひっかけポイント（口側・リゾチーム・弱酸性・Thymus＝胸腺）をもう一度確認しよう！';
+    }
+  }
+</script>
+
+</body>
+</html>
