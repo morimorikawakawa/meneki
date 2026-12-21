@@ -44,6 +44,73 @@
     cursor: crosshair;
   }
 
+  /* 文字入力モードのクリックレイヤー */
+  #text-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 920;
+  }
+  #text-overlay.active {
+    pointer-events: auto;
+    cursor: text;
+  }
+
+  /* 自由配置テキストメモ */
+  .free-note {
+    position: fixed;
+    z-index: 950;
+    min-width: 120px;
+    background: rgba(255, 251, 204, 0.94);
+    border: 1px solid #d4b106;
+    border-radius: 6px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.12);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .free-note-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(212, 177, 6, 0.22);
+    padding: 2px 6px;
+    font-size: 11px;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+    gap: 6px;
+  }
+  .free-note-bar .note-btns {
+    display: flex;
+    gap: 3px;
+  }
+  .free-note-bar button {
+    border: 1px solid #b59400;
+    background: #fff;
+    color: #333;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 0 4px;
+    cursor: pointer;
+    line-height: 1.5;
+  }
+  .free-note-bar button:hover { background: #fef08a; }
+  .free-note-bar button.del-btn { color: #b91c1c; border-color: #ef4444; }
+  .free-note textarea {
+    border: none;
+    outline: none;
+    background: transparent;
+    padding: 6px 8px;
+    font-family: inherit;
+    color: #1e293b;
+    resize: both;
+    min-width: 110px;
+    min-height: 44px;
+    line-height: 1.45;
+  }
+
   /* スマホ用サイドバー背景オーバーレイ */
   #sidebar-overlay {
     display: none;
@@ -294,6 +361,8 @@
 <body class="hide-blanks">
 
 <canvas id="draw-canvas"></canvas>
+<div id="text-overlay"></div>
+<div id="free-notes-layer"></div>
 <div id="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 
 <!-- 左サイドバー -->
@@ -351,7 +420,8 @@
     <div class="topbar-group">
       <button class="btn" id="pen-btn" onclick="toggleTool('pen')">✏️ 落書き：OFF</button>
       <button class="btn" id="marker-btn" onclick="toggleTool('marker')">🖍 マーカー：OFF</button>
-      <button class="btn" onclick="clearCanvas()">🧹 消す</button>
+      <button class="btn" id="text-btn" onclick="toggleTool('text')">🔤 文字：OFF</button>
+      <button class="btn" onclick="clearAllDrawings()">🧹 消す</button>
       <button class="btn" id="hint-btn" onclick="toggleHint()">💡 ヒント：OFF</button>
     </div>
   </div>
@@ -828,8 +898,11 @@
   const navs = document.querySelectorAll('.nav-item');
   const canvas = document.getElementById('draw-canvas');
   const ctx = canvas.getContext('2d');
+  const textOverlay = document.getElementById('text-overlay');
+  const notesLayer = document.getElementById('free-notes-layer');
   const sidebar = document.getElementById('sidebar');
   const overlay = document.getElementById('sidebar-overlay');
+  let currentPage = 0;
 
   // --- スマホ用サイドバー開閉 ---
   function toggleSidebar(force) {
@@ -858,6 +931,7 @@
   }
 
   function go(i) {
+    currentPage = i;
     secs.forEach(s => s.classList.remove('active'));
     navs.forEach(n => n.classList.remove('active', 'map', 'teal', 'indigo'));
     secs[i].classList.add('active');
@@ -868,6 +942,7 @@
     document.querySelector('.content-area').scrollTop = 0;
     localStorage.setItem('meneki_last_page', String(i));
     clearCanvas();
+    renderFreeNotes();
     if (window.innerWidth <= 900) toggleSidebar(false);
   }
 
@@ -896,8 +971,8 @@
     document.getElementById('hint-btn').textContent = hintOn ? '💡 ヒント：ON' : '💡 ヒント：OFF';
   }
 
-  // --- 落書きペン・黄色マーカー機能（マウス＆タッチ両対応、乗算合成＆マーカー水平固定） ---
-  let activeTool = null; // null | 'pen' | 'marker'
+  // --- ツール切り替え（落書き・マーカー・文字入力） ---
+  let activeTool = null; // null | 'pen' | 'marker' | 'text'
   let drawing = false;
   let startX = 0;
   let startY = 0;
@@ -912,20 +987,26 @@
 
   function toggleTool(tool) {
     activeTool = (activeTool === tool) ? null : tool;
-    canvas.classList.toggle('active', activeTool !== null);
+    canvas.classList.toggle('active', activeTool === 'pen' || activeTool === 'marker');
+    textOverlay.classList.toggle('active', activeTool === 'text');
 
     const penBtn = document.getElementById('pen-btn');
     const markerBtn = document.getElementById('marker-btn');
+    const textBtn = document.getElementById('text-btn');
 
     penBtn.classList.toggle('btn-red', activeTool === 'pen');
     penBtn.textContent = (activeTool === 'pen') ? '✏️ 落書き：ON' : '✏️ 落書き：OFF';
 
     markerBtn.classList.toggle('btn-yellow', activeTool === 'marker');
     markerBtn.textContent = (activeTool === 'marker') ? '🖍 マーカー：ON' : '🖍 マーカー：OFF';
+
+    textBtn.classList.toggle('btn-blue', activeTool === 'text');
+    textBtn.textContent = (activeTool === 'text') ? '🔤 文字：ON' : '🔤 文字：OFF';
   }
 
+  // --- 落書きペン・黄色マーカー描画（マウス＆タッチ対応、水平固定） ---
   function startDraw(x, y) {
-    if (!activeTool) return;
+    if (activeTool !== 'pen' && activeTool !== 'marker') return;
     drawing = true;
     startX = x;
     startY = y;
@@ -943,7 +1024,7 @@
   }
 
   function moveDraw(x, y) {
-    if (!activeTool || !drawing) return;
+    if ((activeTool !== 'pen' && activeTool !== 'marker') || !drawing) return;
     if (activeTool === 'pen') {
       ctx.lineTo(x, y);
       ctx.stroke();
@@ -964,20 +1045,18 @@
     savedImage = null;
   }
 
-  // マウス操作
   canvas.addEventListener('mousedown', (e) => startDraw(e.clientX, e.clientY));
   window.addEventListener('mousemove', (e) => moveDraw(e.clientX, e.clientY));
   window.addEventListener('mouseup', endDraw);
 
-  // タッチ操作（スマホ・タブレット対応）
   canvas.addEventListener('touchstart', (e) => {
-    if (!activeTool) return;
+    if (activeTool !== 'pen' && activeTool !== 'marker') return;
     e.preventDefault();
     const t = e.touches[0];
     startDraw(t.clientX, t.clientY);
   }, { passive: false });
   canvas.addEventListener('touchmove', (e) => {
-    if (!activeTool || !drawing) return;
+    if ((activeTool !== 'pen' && activeTool !== 'marker') || !drawing) return;
     e.preventDefault();
     const t = e.touches[0];
     moveDraw(t.clientX, t.clientY);
@@ -986,6 +1065,149 @@
 
   function clearCanvas() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // --- 自由配置テキストメモ機能（ページ別自動保存・文字サイズ変更・移動・削除） ---
+  function getAllNotes() {
+    return JSON.parse(localStorage.getItem('meneki_free_notes') || '{}');
+  }
+  function saveAllNotes(data) {
+    localStorage.setItem('meneki_free_notes', JSON.stringify(data));
+  }
+
+  textOverlay.addEventListener('click', (e) => {
+    if (activeTool !== 'text') return;
+    const x = Math.min(Math.max(e.clientX - 60, 10), window.innerWidth - 180);
+    const y = Math.min(Math.max(e.clientY - 16, 56), window.innerHeight - 100);
+    const data = getAllNotes();
+    if (!data[currentPage]) data[currentPage] = [];
+    const newNote = { id: Date.now(), x, y, text: '', fontSize: 16 };
+    data[currentPage].push(newNote);
+    saveAllNotes(data);
+    renderFreeNotes(newNote.id);
+  });
+
+  function renderFreeNotes(focusId) {
+    notesLayer.innerHTML = '';
+    const data = getAllNotes();
+    const list = data[currentPage] || [];
+
+    list.forEach((n) => {
+      const box = document.createElement('div');
+      box.className = 'free-note';
+      box.style.left = n.x + 'px';
+      box.style.top = n.y + 'px';
+
+      const bar = document.createElement('div');
+      bar.className = 'free-note-bar';
+      bar.innerHTML = `<span>☰ 移動</span><div class="note-btns"><button type="button" class="sm-btn">A-</button><button type="button" class="lg-btn">A+</button><button type="button" class="del-btn">×</button></div>`;
+
+      const ta = document.createElement('textarea');
+      ta.value = n.text || '';
+      ta.placeholder = 'ここに入力...';
+      ta.style.fontSize = (n.fontSize || 16) + 'px';
+
+      // 文字保存
+      ta.addEventListener('input', () => {
+        const d = getAllNotes();
+        const target = (d[currentPage] || []).find(item => item.id === n.id);
+        if (target) { target.text = ta.value; saveAllNotes(d); }
+      });
+
+      // 文字サイズ変更
+      bar.querySelector('.sm-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const d = getAllNotes();
+        const target = (d[currentPage] || []).find(item => item.id === n.id);
+        if (target) {
+          target.fontSize = Math.max(10, (target.fontSize || 16) - 2);
+          ta.style.fontSize = target.fontSize + 'px';
+          saveAllNotes(d);
+        }
+      });
+      bar.querySelector('.lg-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const d = getAllNotes();
+        const target = (d[currentPage] || []).find(item => item.id === n.id);
+        if (target) {
+          target.fontSize = Math.min(48, (target.fontSize || 16) + 2);
+          ta.style.fontSize = target.fontSize + 'px';
+          saveAllNotes(d);
+        }
+      });
+
+      // 削除
+      bar.querySelector('.del-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        const d = getAllNotes();
+        d[currentPage] = (d[currentPage] || []).filter(item => item.id !== n.id);
+        saveAllNotes(d);
+        renderFreeNotes();
+      });
+
+      // ドラッグ移動（マウス＆タッチ対応）
+      let dragging = false, offX = 0, offY = 0;
+      const onDown = (clientX, clientY) => {
+        dragging = true;
+        offX = clientX - box.offsetLeft;
+        offY = clientY - box.offsetTop;
+      };
+      const onMove = (clientX, clientY) => {
+        if (!dragging) return;
+        const nx = Math.min(Math.max(clientX - offX, 0), window.innerWidth - 60);
+        const ny = Math.min(Math.max(clientY - offY, 0), window.innerHeight - 40);
+        box.style.left = nx + 'px';
+        box.style.top = ny + 'px';
+      };
+      const onUp = () => {
+        if (!dragging) return;
+        dragging = false;
+        const d = getAllNotes();
+        const target = (d[currentPage] || []).find(item => item.id === n.id);
+        if (target) {
+          target.x = box.offsetLeft;
+          target.y = box.offsetTop;
+          saveAllNotes(d);
+        }
+      };
+
+      bar.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        onDown(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onUp);
+
+      bar.addEventListener('touchstart', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        const t = e.touches[0];
+        onDown(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (!dragging) return;
+        const t = e.touches[0];
+        onMove(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener('touchend', onUp);
+
+      box.appendChild(bar);
+      box.appendChild(ta);
+      notesLayer.appendChild(box);
+
+      if (focusId && n.id === focusId) {
+        setTimeout(() => ta.focus(), 10);
+      }
+    });
+  }
+
+  function clearAllDrawings() {
+    clearCanvas();
+    const d = getAllNotes();
+    if (d[currentPage] && d[currentPage].length > 0) {
+      d[currentPage] = [];
+      saveAllNotes(d);
+      renderFreeNotes();
+    }
   }
 </script>
 </body>
