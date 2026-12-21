@@ -28,12 +28,13 @@
     overflow: hidden;
   }
 
-  /* 落書き用キャンバス */
+  /* 落書き・マーカー用キャンバス（乗算合成で文字がクッキリ透ける！） */
   #draw-canvas {
     position: fixed;
     inset: 0;
     pointer-events: none;
     z-index: 900;
+    mix-blend-mode: multiply;
   }
   #draw-canvas.active {
     pointer-events: auto;
@@ -85,6 +86,7 @@
   .nav-item.active { background: var(--primary-light); color: var(--primary); font-weight: bold; }
   .nav-item.active.teal { background: var(--teal-light); color: var(--teal); }
   .nav-item.active.indigo { background: var(--indigo-light); color: var(--indigo); }
+  .nav-item.active.map { background: var(--accent-light); color: var(--accent); }
   .nav-item input { margin-right: 8px; cursor: pointer; }
 
   /* メイン */
@@ -103,6 +105,7 @@
   .btn-teal { background: var(--teal); color: #fff; border-color: var(--teal); }
   .btn-indigo { background: var(--indigo); color: #fff; border-color: var(--indigo); }
   .btn-blue { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-yellow { background: #f5c518; color: #333; border-color: #d4a600; }
 
   .content-area { padding: 25px 35px; overflow-y: auto; flex-grow: 1; }
   .section {
@@ -117,12 +120,14 @@
   }
   h1.teal { color: var(--teal); border-bottom-color: var(--teal); }
   h1.indigo { color: var(--indigo); border-bottom-color: var(--indigo); }
+  h1.map { color: var(--accent); border-bottom-color: var(--accent); }
   h2 {
     font-size: 1.15em; background: var(--primary-light); color: var(--primary);
     padding: 6px 12px; border-left: 4px solid var(--primary); margin-top: 20px;
   }
   h2.teal { background: var(--teal-light); color: var(--teal); border-left-color: var(--teal); }
   h2.indigo { background: var(--indigo-light); color: var(--indigo); border-left-color: var(--indigo); }
+  h2.map { background: var(--accent-light); color: var(--accent); border-left-color: var(--accent); }
   p, li { font-size: 1.02em; line-height: 1.8; }
 
   /* 穴埋め（赤シート対応） */
@@ -152,7 +157,84 @@
   th.teal { background: var(--teal); }
   th.indigo { background: var(--indigo); }
 
-  /* 学習ヒント（旧：講師用メモ） */
+  /* 新・全体マップ（見やすい横並びツリー図） */
+  .map-root {
+    background: #1e293b; color: #fff; text-align: center; padding: 12px 20px;
+    border-radius: 10px; max-width: 420px; margin: 0 auto; font-weight: bold; font-size: 1.15em;
+  }
+  .map-root .map-sub { display: block; font-size: 0.78em; font-weight: normal; color: #cbd5e1; margin-top: 4px; }
+  .map-line-v { width: 3px; height: 22px; background: #94a3b8; margin: 0 auto; }
+  .map-cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 18px; position: relative; padding-top: 18px; }
+  .map-cols::before {
+    content: ""; position: absolute; top: 0; left: 25%; right: 25%; height: 3px; background: #94a3b8;
+  }
+  .map-col { position: relative; display: flex; flex-direction: column; gap: 10px; }
+  .map-col::before {
+    content: ""; position: absolute; top: -18px; left: 50%; width: 3px; height: 18px; background: #94a3b8;
+  }
+  .map-box {
+    border-radius: 10px; padding: 12px 14px; border: 2px solid transparent; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .map-box:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  .map-box .m-title { font-weight: bold; font-size: 1.02em; margin-bottom: 4px; line-height: 1.6; }
+  .map-box .m-desc { font-size: 0.86em; line-height: 1.5; color: #334155; }
+  .map-subgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .m-orange { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+  .m-yel { background: #fefce8; border-color: #fde047; color: #854d0e; }
+  .m-blue { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
+  .m-red { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+  .m-teal { background: #f0fdfa; border-color: #5eead4; color: #115e59; }
+  .m-indigo { background: #eef2ff; border-color: #a5b4fc; color: #312e81; }
+  @media (max-width: 820px) { .map-cols, .map-subgrid { grid-template-columns: 1fr; } .map-cols::before, .map-col::before { display: none; } }
+
+  /* 血球分類ツリー図（カード＋線で見やすく） */
+  .tree-wrap {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin: 14px 0;
+  }
+  .tree-node {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: bold;
+    border: 2px solid transparent;
+    background: #fff;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+    line-height: 1.5;
+  }
+  .tree-root { background: var(--primary); color: #fff; }
+  .tree-red { background: #fef2f2; border-color: #fca5a5; color: #991b1b; font-weight: normal; }
+  .tree-yel { background: #fefce8; border-color: #fde047; color: #854d0e; font-weight: normal; }
+  .tree-wbc { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
+  .tree-sub1 { background: #f0f9ff; border-color: #bae6fd; color: #0c4a6e; font-weight: normal; }
+  .tree-sub2 { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+  .tree-children {
+    margin-left: 24px;
+    padding-left: 20px;
+    border-left: 2px solid #94a3b8;
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tree-branch {
+    position: relative;
+  }
+  .tree-branch::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 20px;
+    width: 18px;
+    height: 2px;
+    background: #94a3b8;
+  }
+
+  /* 学習ヒント */
   .hint-box {
     display: none; background: #fffbe6; border: 1px dashed #d4b106;
     padding: 10px 14px; border-radius: 6px; margin: 10px 0; font-size: 0.92em; color: #5c4300;
@@ -183,28 +265,31 @@
   </div>
 
   <ul class="nav-list" id="nav-list">
+    <div class="nav-group" style="color:var(--accent); margin-top:4px;">はじめに</div>
+    <li class="nav-item active map" onclick="go(0)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">🗺 全体マップ（生体防御の樹状図）</li>
+
     <div class="nav-group">PART 14：異物の侵入阻止と自然免疫</div>
-    <li class="nav-item active" onclick="go(0)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">1. 異物の侵入阻止（POINT 1）</li>
-    <li class="nav-item" onclick="go(1)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">2. 免疫に関わる細胞（POINT 2）</li>
-    <li class="nav-item" onclick="go(2)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">3. 自然免疫のしくみ（POINT 3）</li>
-    <li class="nav-item" onclick="go(3)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 1 ＆ 例題15</li>
-    <li class="nav-item" onclick="go(4)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（77〜80）</li>
+    <li class="nav-item" onclick="go(1)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">1. 異物の侵入阻止（POINT 1）</li>
+    <li class="nav-item" onclick="go(2)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">2. 免疫に関わる細胞（POINT 2）</li>
+    <li class="nav-item" onclick="go(3)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">3. 自然免疫のしくみ（POINT 3）</li>
+    <li class="nav-item" onclick="go(4)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 1 ＆ 例題15</li>
+    <li class="nav-item" onclick="go(5)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（77〜80）</li>
 
     <div class="nav-group" style="color:var(--teal); margin-top:10px;">PART 15：獲得免疫</div>
-    <li class="nav-item" onclick="go(5)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">1. 獲得免疫（POINT 1 ＆ 練習1）</li>
-    <li class="nav-item" onclick="go(6)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">2. 細胞性免疫（POINT 2）</li>
-    <li class="nav-item" onclick="go(7)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">3. 体液性免疫（POINT 3）</li>
-    <li class="nav-item" onclick="go(8)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 1 ＆ 例題16</li>
-    <li class="nav-item" onclick="go(9)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（81〜83）</li>
-    <li class="nav-item" onclick="go(10)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（84〜85）</li>
+    <li class="nav-item" onclick="go(6)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">1. 獲得免疫（POINT 1 ＆ 練習1）</li>
+    <li class="nav-item" onclick="go(7)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">2. 細胞性免疫（POINT 2）</li>
+    <li class="nav-item" onclick="go(8)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">3. 体液性免疫（POINT 3）</li>
+    <li class="nav-item" onclick="go(9)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 1 ＆ 例題16</li>
+    <li class="nav-item" onclick="go(10)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（81〜83）</li>
+    <li class="nav-item" onclick="go(11)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（84〜85）</li>
 
     <div class="nav-group" style="color:var(--indigo); margin-top:10px;">PART 16：免疫と病気</div>
-    <li class="nav-item" onclick="go(11)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">1. 免疫記憶とその利用（POINT 1）</li>
-    <li class="nav-item" onclick="go(12)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">2. 免疫と病気（POINT 2）</li>
-    <li class="nav-item" onclick="go(13)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 1 ＆ 例題17</li>
-    <li class="nav-item" onclick="go(14)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（86〜87）</li>
-    <li class="nav-item" onclick="go(15)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（88〜90）</li>
-    <li class="nav-item" onclick="go(16)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 3（92〜93）</li>
+    <li class="nav-item" onclick="go(12)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">1. 免疫記憶とその利用（POINT 1）</li>
+    <li class="nav-item" onclick="go(13)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">2. 免疫と病気（POINT 2）</li>
+    <li class="nav-item" onclick="go(14)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 1 ＆ 例題17</li>
+    <li class="nav-item" onclick="go(15)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（86〜87）</li>
+    <li class="nav-item" onclick="go(16)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 2（88〜90）</li>
+    <li class="nav-item" onclick="go(17)"><input type="checkbox" onclick="event.stopPropagation(); saveState()">STEP 3（92〜93）</li>
   </ul>
   <div style="font-size:0.75em; color:#777; text-align:center; margin-top:8px;">
     赤いボックスをクリックで答えを表示
@@ -219,7 +304,8 @@
       <button class="btn" onclick="resetAll()">↺ すべて隠す</button>
     </div>
     <div>
-      <button class="btn" id="pen-btn" onclick="togglePen()">✏️ 落書き：OFF</button>
+      <button class="btn" id="pen-btn" onclick="toggleTool('pen')">✏️ 落書き：OFF</button>
+      <button class="btn" id="marker-btn" onclick="toggleTool('marker')">🖍 マーカー：OFF</button>
       <button class="btn" onclick="clearCanvas()">🧹 消す</button>
       <button class="btn" id="hint-btn" onclick="toggleHint()">💡 イメージ・ヒント：OFF</button>
     </div>
@@ -227,8 +313,69 @@
 
   <div class="content-area">
 
-    <!-- 0: PART 14-1 -->
+    <!-- 0: 全体マップ（見やすい横並びツリー図・赤シート対応） -->
     <div class="section active">
+      <h1 class="map">🗺 全体マップ：生体防御と免疫のしくみ</h1>
+      <div class="hint-box"><b>【💡 イメージのヒント】</b>細かい用語を覚える前に、「お城を守る3段階の作戦」の全体像をつかもう！赤いボックスを押すと答えが開き、カードの余白や説明文を押すとその授業ページへすぐ移動できるよ。</div>
+
+      <div class="map-root">
+        <span class="blank" data-num="1" onclick="rev(this)">生体防御</span>
+        <span class="map-sub">病原体などの異物から体を守るしくみ全体</span>
+      </div>
+      <div class="map-line-v"></div>
+
+      <div class="map-cols">
+        <!-- 左：侵入を防ぐ -->
+        <div class="map-col">
+          <div class="map-box m-orange" onclick="go(1)">
+            <div class="m-title">① <span class="blank" data-num="2" onclick="event.stopPropagation(); rev(this)">異物の侵入を防ぐ</span>（PART 14-1）</div>
+            <div class="m-desc">体の表面や内側でブロックし、そもそも中に入れない。</div>
+          </div>
+          <div class="map-box m-yel" onclick="go(1)">
+            <div class="m-title"><span class="blank" data-num="3" onclick="event.stopPropagation(); rev(this)">物理的防御</span></div>
+            <div class="m-desc">皮膚の<b>角質</b>・<b>粘膜</b>・気管の<b>繊毛</b>など、壁や動きで防ぐ。</div>
+          </div>
+          <div class="map-box m-yel" onclick="go(1)">
+            <div class="m-title"><span class="blank" data-num="4" onclick="event.stopPropagation(); rev(this)">化学的防御</span></div>
+            <div class="m-desc"><b>リゾチーム</b>・<b>ディフェンシン</b>・皮膚の<b>弱酸性</b>・<b>胃酸</b>で防ぐ。</div>
+          </div>
+        </div>
+
+        <!-- 右：排除する（免疫） -->
+        <div class="map-col">
+          <div class="map-box m-blue" onclick="go(2)">
+            <div class="m-title">② <span class="blank" data-num="5" onclick="event.stopPropagation(); rev(this)">侵入した異物を排除する</span> ＝ <span class="blank" data-num="6" onclick="event.stopPropagation(); rev(this)">免疫</span>（PART 14-2〜15）</div>
+            <div class="m-desc">白血球が中心となり、異物を「非自己」として見分けて排除する。</div>
+          </div>
+          <div class="map-box m-red" onclick="go(3)">
+            <div class="m-title"><span class="blank" data-num="7" onclick="event.stopPropagation(); rev(this)">自然免疫</span>（PART 14-3）</div>
+            <div class="m-desc">過去の経験に関係なく<b>すぐ反応</b>。好中球・マクロファージの<b>食作用</b>や<b>NK細胞</b>が活躍。</div>
+          </div>
+          <div class="map-box m-teal" onclick="go(6)">
+            <div class="m-title"><span class="blank" data-num="8" onclick="event.stopPropagation(); rev(this)">獲得免疫</span>（PART 15）</div>
+            <div class="m-desc">特定の抗原に<b>特異的に反応</b>し、<b>免疫記憶</b>を残す強力な作戦。</div>
+            <div class="map-subgrid">
+              <div class="map-box m-blue" onclick="event.stopPropagation(); go(7)" style="margin:0;">
+                <div class="m-title"><span class="blank" data-num="9" onclick="event.stopPropagation(); rev(this)">細胞性免疫</span></div>
+                <div class="m-desc"><b>キラーT細胞</b>が感染細胞などを直接攻撃して倒す。</div>
+              </div>
+              <div class="map-box m-indigo" onclick="event.stopPropagation(); go(8)" style="margin:0;">
+                <div class="m-title"><span class="blank" data-num="10" onclick="event.stopPropagation(); rev(this)">体液性免疫</span></div>
+                <div class="m-desc">B細胞→<b>抗体産生細胞</b>の<b>抗体</b>で結合し、マクロファージが処理。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <b>💡 PART 16（免疫と病気）とのつながり：</b>獲得免疫の「記憶」を利用した医療（<b>予防接種・血清療法</b>）や、免疫バランスの乱れによる病気（<b>エイズ・アレルギー・自己免疫疾患・拒絶反応</b>）を学びます。
+      </div>
+      <div class="bottom-nav"><span></span><button class="btn btn-blue" onclick="go(1)">次へ：PART 14-1 異物の侵入阻止 ▶</button></div>
+    </div>
+
+    <!-- 1: PART 14-1 -->
+    <div class="section">
       <h1>PART 14：1 異物の侵入阻止</h1>
       <h2>POINT 1｜ここを押さえよう！</h2>
       <div class="hint-box"><b>【💡 イメージのヒント】</b>体を「お城」にたとえると分かりやすいよ！まずは外敵を中に入れない「城壁・堀（物理的防御）」と「薬品・酸のバリア（化学的防御）」から見ていこう。</div>
@@ -256,10 +403,10 @@
         角質層の細胞が死細胞であることは、特にウイルスによる感染を防ぐために意味があるといわれます。なぜでしょうか？<br>
         → <span class="blank" data-num="解答例を表示" onclick="rev(this)">ウイルスは生きた細胞に侵入しないと増殖できないため、死細胞である角質層では増殖できないから。</span>
       </div>
-      <div class="bottom-nav"><span></span><button class="btn btn-blue" onclick="go(1)">次へ：2 免疫に関わる細胞 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(0)">◀ 全体マップ</button><button class="btn btn-blue" onclick="go(2)">次へ：2 免疫に関わる細胞 ▶</button></div>
     </div>
 
-    <!-- 1: PART 14-2 -->
+    <!-- 2: PART 14-2 -->
     <div class="section">
       <h1>PART 14：2 免疫に関わる細胞</h1>
       <h2>POINT 2｜ここを押さえよう！</h2>
@@ -273,16 +420,37 @@
         <li>リンパ液はリンパ管の中を流れるが、リンパ管はところどころに膨らんだ部分がある。ここを <span class="blank" data-num="10" onclick="rev(this)">リンパ節</span> という。リンパ節には多くのリンパ球が集まっている。</li>
       </ol>
       <h2>2 やってみよう！（血球の分類図）</h2>
-      <div class="card" style="line-height:2.1;">
-        <b>血球</b><br>
-        ├─ 赤血球 ／ 血小板<br>
-        └─ <span class="blank" data-num="1" onclick="rev(this)">白血球</span> … <span class="blank" data-num="2" onclick="rev(this)">好中球</span>、マクロファージ、樹状細胞（＝<b>食細胞</b>） ／ <span class="blank" data-num="3" onclick="rev(this)">リンパ球</span><br>
-                                   └─ NK細胞、<span class="blank" data-num="4" onclick="rev(this)">B細胞</span>、<span class="blank" data-num="5" onclick="rev(this)">T細胞</span>
+      <div class="tree-wrap">
+        <div class="tree-node tree-root">血球（骨髄の造血幹細胞から誕生）</div>
+        <div class="tree-children">
+          <div class="tree-branch">
+            <span class="tree-node tree-red">赤血球（酸素の運搬）</span>
+          </div>
+          <div class="tree-branch">
+            <span class="tree-node tree-yel">血小板（血液凝固）</span>
+          </div>
+          <div class="tree-branch">
+            <span class="tree-node tree-wbc"><span class="blank" data-num="1" onclick="rev(this)">白血球</span>（免疫の主役）</span>
+            <div class="tree-children">
+              <div class="tree-branch">
+                <span class="tree-node tree-sub1"><b>食細胞</b>：<span class="blank" data-num="2" onclick="rev(this)">好中球</span> ・ マクロファージ ・ 樹状細胞</span>
+              </div>
+              <div class="tree-branch">
+                <span class="tree-node tree-sub2"><span class="blank" data-num="3" onclick="rev(this)">リンパ球</span></span>
+                <div class="tree-children">
+                  <div class="tree-branch">
+                    <span class="tree-node" style="border-color:#cbd5e1; font-weight:normal;">NK細胞 ・ <span class="blank" data-num="4" onclick="rev(this)">B細胞</span> ・ <span class="blank" data-num="5" onclick="rev(this)">T細胞</span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="bottom-nav"><button class="btn" onclick="go(0)">◀ 前へ</button><button class="btn btn-blue" onclick="go(2)">次へ：3 自然免疫のしくみ ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(1)">◀ 前へ</button><button class="btn btn-blue" onclick="go(3)">次へ：3 自然免疫のしくみ ▶</button></div>
     </div>
 
-    <!-- 2: PART 14-3 -->
+    <!-- 3: PART 14-3 -->
     <div class="section">
       <h1>PART 14：3 自然免疫のしくみ</h1>
       <h2>POINT 3｜ここを押さえよう！</h2>
@@ -301,10 +469,10 @@
         <li>〔2〕異物を食べて炎症を引き起こす細胞：<span class="blank" data-num="2" onclick="rev(this)">マクロファージ</span></li>
         <li>〔3〕ウイルスに感染した細胞を攻撃する細胞：<span class="blank" data-num="3" onclick="rev(this)">NK細胞</span></li>
       </ul>
-      <div class="bottom-nav"><button class="btn" onclick="go(1)">◀ 前へ</button><button class="btn btn-blue" onclick="go(3)">次へ：STEP 1 ＆ 例題15 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(2)">◀ 前へ</button><button class="btn btn-blue" onclick="go(4)">次へ：STEP 1 ＆ 例題15 ▶</button></div>
     </div>
 
-    <!-- 3: PART 14 STEP 1 -->
+    <!-- 4: PART 14 STEP 1 -->
     <div class="section">
       <h1>PART 14：STEP 1 ＆ 例題15</h1>
       <h2>STEP 1（一問一答）</h2>
@@ -324,10 +492,10 @@
         (1) ア：<span class="blank" data-num="ア" onclick="rev(this)">生体防御</span> ／ イ：<span class="blank" data-num="イ" onclick="rev(this)">繊毛</span> ／ ウ：<span class="blank" data-num="ウ" onclick="rev(this)">免疫</span> ／ エ：<span class="blank" data-num="エ" onclick="rev(this)">白血球</span><br>
         (2) ①（汗の酵素）：<span class="blank" data-num="①" onclick="rev(this)">c</span> ／ ②（気管の繊毛）：<span class="blank" data-num="②" onclick="rev(this)">b</span> ／ ③（マクロファージの食作用）：<span class="blank" data-num="③" onclick="rev(this)">a</span>
       </div>
-      <div class="bottom-nav"><button class="btn" onclick="go(2)">◀ 前へ</button><button class="btn btn-blue" onclick="go(4)">次へ：STEP 2（77〜80） ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(3)">◀ 前へ</button><button class="btn btn-blue" onclick="go(5)">次へ：STEP 2（77〜80） ▶</button></div>
     </div>
 
-    <!-- 4: PART 14 STEP 2 -->
+    <!-- 5: PART 14 STEP 2 -->
     <div class="section">
       <h1>PART 14：STEP 2（大問77〜80）</h1>
       <h2>77 異物の侵入の阻止</h2>
@@ -342,10 +510,10 @@
       <p>ア：<span class="blank" data-num="ア" onclick="rev(this)">胸腺</span> ／ イ：<span class="blank" data-num="イ" onclick="rev(this)">白血球</span> ／ ウ：<span class="blank" data-num="ウ" onclick="rev(this)">骨髄</span> ／ エ：<span class="blank" data-num="エ" onclick="rev(this)">B</span> ／ オ：<span class="blank" data-num="オ" onclick="rev(this)">T</span></p>
       <h2>80 自然免疫</h2>
       <p>ア：<span class="blank" data-num="ア" onclick="rev(this)">自然</span> ／ イ：<span class="blank" data-num="イ" onclick="rev(this)">食作用</span> ／ ウ：<span class="blank" data-num="ウ" onclick="rev(this)">炎症</span> ／ エ：<span class="blank" data-num="エ" onclick="rev(this)">NK</span></p>
-      <div class="bottom-nav"><button class="btn" onclick="go(3)">◀ 前へ</button><button class="btn btn-teal" onclick="go(5)">次へ：PART 15 獲得免疫 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(4)">◀ 前へ</button><button class="btn btn-teal" onclick="go(6)">次へ：PART 15 獲得免疫 ▶</button></div>
     </div>
 
-    <!-- 5: PART 15-1 -->
+    <!-- 6: PART 15-1 -->
     <div class="section">
       <h1 class="teal">PART 15：1 獲得免疫</h1>
       <h2 class="teal">POINT 1｜ここを押さえよう！</h2>
@@ -366,10 +534,10 @@
         <li>T細胞やB細胞は、1つの細胞が多くの種類の異物を認識できるので、特異性が高い。<span class="blank" data-num="3" onclick="rev(this)">×</span></li>
         <li>自己の物質に対して免疫反応が起こらないのは、自己を認識する細胞がつくられないからである。<span class="blank" data-num="4" onclick="rev(this)">×</span></li>
       </ol>
-      <div class="bottom-nav"><button class="btn" onclick="go(4)">◀ 前へ</button><button class="btn btn-teal" onclick="go(6)">次へ：2 細胞性免疫 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(5)">◀ 前へ</button><button class="btn btn-teal" onclick="go(7)">次へ：2 細胞性免疫 ▶</button></div>
     </div>
 
-    <!-- 6: PART 15-2 -->
+    <!-- 7: PART 15-2 -->
     <div class="section">
       <h1 class="teal">PART 15：2 細胞性免疫</h1>
       <h2 class="teal">POINT 2｜ここを押さえよう！</h2>
@@ -393,10 +561,10 @@
         ア. 樹状細胞がリンパ節に移動 ／ イ. キラーT・ヘルパーTがリンパ節から出る ／ ウ. ヘルパーTがキラーTを活性化 ／ エ. 樹状細胞が異物を取り込んで抗原提示 ／ オ. キラーTが感染細胞を攻撃<br>
         順番：<span class="blank" data-num="順番を表示" onclick="rev(this)">エ → ア → ウ → イ → オ</span>
       </div>
-      <div class="bottom-nav"><button class="btn" onclick="go(5)">◀ 前へ</button><button class="btn btn-teal" onclick="go(7)">次へ：3 体液性免疫 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(6)">◀ 前へ</button><button class="btn btn-teal" onclick="go(8)">次へ：3 体液性免疫 ▶</button></div>
     </div>
 
-    <!-- 7: PART 15-3 -->
+    <!-- 8: PART 15-3 -->
     <div class="section">
       <h1 class="teal">PART 15：3 体液性免疫</h1>
       <h2 class="teal">POINT 3｜ここを押さえよう！</h2>
@@ -421,10 +589,10 @@
         ア. ヘルパーTが同じ抗原を認識するB細胞を活性化 ／ イ. 抗体産生細胞が抗体を産生し体液中に分泌 ／ ウ. 樹状細胞がリンパ節に移動 ／ エ. 樹状細胞が異物を取り込んで抗原提示 ／ オ. 複合体をマクロファージが食作用で処理<br>
         順番：<span class="blank" data-num="順番を表示" onclick="rev(this)">エ → ウ → ア → イ → オ</span>
       </div>
-      <div class="bottom-nav"><button class="btn" onclick="go(6)">◀ 前へ</button><button class="btn btn-teal" onclick="go(8)">次へ：STEP 1 ＆ 例題16 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(7)">◀ 前へ</button><button class="btn btn-teal" onclick="go(9)">次へ：STEP 1 ＆ 例題16 ▶</button></div>
     </div>
 
-    <!-- 8: PART 15 STEP 1 -->
+    <!-- 9: PART 15 STEP 1 -->
     <div class="section">
       <h1 class="teal">PART 15：STEP 1 ＆ 例題16</h1>
       <h2 class="teal">STEP 1（一問一答）</h2>
@@ -443,10 +611,10 @@
         オ：<span class="blank" data-num="オ" onclick="rev(this)">B細胞</span> ／ カ：<span class="blank" data-num="カ" onclick="rev(this)">抗体</span> ／ キ：<span class="blank" data-num="キ" onclick="rev(this)">キラーT細胞</span><br>
         (2) B細胞とキラーT細胞を活性化するT細胞：<span class="blank" data-num="(2)" onclick="rev(this)">ヘルパーT細胞</span>
       </div>
-      <div class="bottom-nav"><button class="btn" onclick="go(7)">◀ 前へ</button><button class="btn btn-teal" onclick="go(9)">次へ：STEP 2（81〜83） ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(8)">◀ 前へ</button><button class="btn btn-teal" onclick="go(10)">次へ：STEP 2（81〜83） ▶</button></div>
     </div>
 
-    <!-- 9: PART 15 STEP 2 (81-83) -->
+    <!-- 10: PART 15 STEP 2 (81-83) -->
     <div class="section">
       <h1 class="teal">PART 15：STEP 2（大問81〜83）</h1>
       <h2 class="teal">81 自然免疫と獲得免疫（A:自然 / B:獲得 / ○:両方）</h2>
@@ -465,10 +633,10 @@
       <h2 class="teal">83 体液性免疫</h2>
       <p>ア：<span class="blank" data-num="ア" onclick="rev(this)">樹状細胞</span> ／ イ：<span class="blank" data-num="イ" onclick="rev(this)">食</span> ／ ウ：<span class="blank" data-num="ウ" onclick="rev(this)">抗原</span> ／ エ：<span class="blank" data-num="エ" onclick="rev(this)">抗原提示</span> ／ オ：<span class="blank" data-num="オ" onclick="rev(this)">ヘルパーT</span><br>
       カ：<span class="blank" data-num="カ" onclick="rev(this)">B</span> ／ キ：<span class="blank" data-num="キ" onclick="rev(this)">抗体産生</span> ／ ク：<span class="blank" data-num="ク" onclick="rev(this)">抗体</span> ／ ケ：<span class="blank" data-num="ケ" onclick="rev(this)">抗原抗体</span> ／ コ：<span class="blank" data-num="コ" onclick="rev(this)">記憶</span></p>
-      <div class="bottom-nav"><button class="btn" onclick="go(8)">◀ 前へ</button><button class="btn btn-teal" onclick="go(10)">次へ：STEP 2（84〜85） ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(9)">◀ 前へ</button><button class="btn btn-teal" onclick="go(11)">次へ：STEP 2（84〜85） ▶</button></div>
     </div>
 
-    <!-- 10: PART 15 STEP 2 (84-85) -->
+    <!-- 11: PART 15 STEP 2 (84-85) -->
     <div class="section">
       <h1 class="teal">PART 15：STEP 2（大問84〜85）</h1>
       <h2 class="teal">84 細胞性免疫と体液性免疫（細 / 体 / ○ / ×）</h2>
@@ -491,10 +659,10 @@
         <li>(3) 一部が体内に残り次回に備える細胞：<span class="blank" data-num="(3)" onclick="rev(this)">記憶細胞</span></li>
         <li>(4) 自然免疫にも関与する細胞：<span class="blank" data-num="(4)" onclick="rev(this)">a（樹状細胞）</span></li>
       </ul>
-      <div class="bottom-nav"><button class="btn" onclick="go(9)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(11)">次へ：PART 16 免疫と病気 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(10)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(12)">次へ：PART 16 免疫と病気 ▶</button></div>
     </div>
 
-    <!-- 11: PART 16-1 -->
+    <!-- 12: PART 16-1 -->
     <div class="section">
       <h1 class="indigo">PART 16：1 免疫記憶とその利用</h1>
       <h2 class="indigo">POINT 1｜ここを押さえよう！</h2>
@@ -517,10 +685,10 @@
         <li>ツベルクリン反応は結核菌に対する予防接種の一種である。<span class="blank" data-num="4" onclick="rev(this)">×</span></li>
         <li>弱毒化あるいは不活性化した抗原をワクチンという。<span class="blank" data-num="5" onclick="rev(this)">○</span></li>
       </ol>
-      <div class="bottom-nav"><button class="btn" onclick="go(10)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(12)">次へ：2 免疫と病気 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(11)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(13)">次へ：2 免疫と病気 ▶</button></div>
     </div>
 
-    <!-- 12: PART 16-2 -->
+    <!-- 13: PART 16-2 -->
     <div class="section">
       <h1 class="indigo">PART 16：2 免疫と病気</h1>
       <h2 class="indigo">POINT 2｜ここを押さえよう！</h2>
@@ -536,10 +704,10 @@
       </ol>
       <h2 class="indigo">2 考えてみよう！（A:免疫反応が起こって生じる / B:低下・逃れて生じる）</h2>
       <p>1. エイズ：<span class="blank" data-num="1" onclick="rev(this)">B</span> ／ 2. 自己免疫疾患：<span class="blank" data-num="2" onclick="rev(this)">A</span> ／ 3. アレルギー：<span class="blank" data-num="3" onclick="rev(this)">A</span> ／ 4. 拒絶反応：<span class="blank" data-num="4" onclick="rev(this)">A</span></p>
-      <div class="bottom-nav"><button class="btn" onclick="go(11)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(13)">次へ：STEP 1 ＆ 例題17 ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(12)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(14)">次へ：STEP 1 ＆ 例題17 ▶</button></div>
     </div>
 
-    <!-- 13: PART 16 STEP 1 -->
+    <!-- 14: PART 16 STEP 1 -->
     <div class="section">
       <h1 class="indigo">PART 16：STEP 1 ＆ 例題17</h1>
       <h2 class="indigo">STEP 1（一問一答）</h2>
@@ -558,10 +726,10 @@
         (1) 数週間後に抗原Aを再注射（二次応答）：<span class="blank" data-num="(1)" onclick="rev(this)">ア</span><br>
         (2) 数週間後に異なる抗原Bを注射（一次応答）：<span class="blank" data-num="(2)" onclick="rev(this)">エ</span>
       </div>
-      <div class="bottom-nav"><button class="btn" onclick="go(12)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(14)">次へ：STEP 2（86〜87） ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(13)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(15)">次へ：STEP 2（86〜87） ▶</button></div>
     </div>
 
-    <!-- 14: PART 16 STEP 2 (86-87) -->
+    <!-- 15: PART 16 STEP 2 (86-87) -->
     <div class="section">
       <h1 class="indigo">PART 16：STEP 2（大問86〜87）</h1>
       <h2 class="indigo">86 免疫と医療</h2>
@@ -571,10 +739,10 @@
       <h2 class="indigo">87 免疫と医療</h2>
       <p>(1) 血清療法：<span class="blank" data-num="血清" onclick="rev(this)">③</span> ／ 予防接種：<span class="blank" data-num="予防" onclick="rev(this)">②</span><br>
       (2) ハブにかまれた患者に対して行うもの：<span class="blank" data-num="(2)" onclick="rev(this)">血清療法</span></p>
-      <div class="bottom-nav"><button class="btn" onclick="go(13)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(15)">次へ：STEP 2（88〜90） ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(14)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(16)">次へ：STEP 2（88〜90） ▶</button></div>
     </div>
 
-    <!-- 15: PART 16 STEP 2 (88-90) -->
+    <!-- 16: PART 16 STEP 2 (88-90) -->
     <div class="section">
       <h1 class="indigo">PART 16：STEP 2（大問88〜90）</h1>
       <h2 class="indigo">88 拒絶反応</h2>
@@ -591,10 +759,10 @@
       (4) HIVが感染して破壊する細胞：<span class="blank" data-num="(4)" onclick="rev(this)">ヘルパーT細胞</span></p>
       <h2 class="indigo">90 エイズ</h2>
       <p>ア：<span class="blank" data-num="ア" onclick="rev(this)">HIV</span> ／ イ：<span class="blank" data-num="イ" onclick="rev(this)">免疫不全</span> ／ ウ：<span class="blank" data-num="ウ" onclick="rev(this)">ヘルパーT細胞</span> ／ エ：<span class="blank" data-num="エ" onclick="rev(this)">日和見</span> ／ オ：<span class="blank" data-num="オ" onclick="rev(this)">ワクチン</span></p>
-      <div class="bottom-nav"><button class="btn" onclick="go(14)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(16)">次へ：STEP 3（92〜93） ▶</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(15)">◀ 前へ</button><button class="btn btn-indigo" onclick="go(17)">次へ：STEP 3（92〜93） ▶</button></div>
     </div>
 
-    <!-- 16: PART 16 STEP 3 (92-93) -->
+    <!-- 17: PART 16 STEP 3 (92-93) -->
     <div class="section">
       <h1 class="indigo">PART 16：STEP 3（大問92〜93）</h1>
       <h2 class="indigo">92（2015 センター試験）</h2>
@@ -604,7 +772,7 @@
       <p>(1) 侵入を防ぐしくみとして適当でないもの：<span class="blank" data-num="(1)" onclick="rev(this)">③</span>（予防接種は侵入後の獲得免疫を利用）<br>
       (2) 正しい記述をすべて：<span class="blank" data-num="(2)" onclick="rev(this)">②・④</span>（リンパ球は食作用なし、B細胞は骨髄由来）<br>
       (3) 抗体の産生量の変化を表すグラフ：<span class="blank" data-num="(3)" onclick="rev(this)">③</span>（1回目は約10日後に1程度、2回目はすぐに100程度）</p>
-      <div class="bottom-nav"><button class="btn" onclick="go(15)">◀ 前へ</button><button class="btn btn-indigo" onclick="alert('PART 14・15・16の全範囲を完了しました！お疲れさまでした！')">🎉 全範囲を完了</button></div>
+      <div class="bottom-nav"><button class="btn" onclick="go(16)">◀ 前へ</button><button class="btn btn-indigo" onclick="alert('PART 14・15・16の全範囲を完了しました！お疲れさまでした！')">🎉 全範囲を完了</button></div>
     </div>
 
   </div>
@@ -637,11 +805,12 @@
 
   function go(i) {
     secs.forEach(s => s.classList.remove('active'));
-    navs.forEach(n => n.classList.remove('active', 'teal', 'indigo'));
+    navs.forEach(n => n.classList.remove('active', 'map', 'teal', 'indigo'));
     secs[i].classList.add('active');
     navs[i].classList.add('active');
-    if (i >= 5 && i <= 10) navs[i].classList.add('teal');
-    if (i >= 11) navs[i].classList.add('indigo');
+    if (i === 0) navs[i].classList.add('map');
+    if (i >= 6 && i <= 11) navs[i].classList.add('teal');
+    if (i >= 12) navs[i].classList.add('indigo');
     document.querySelector('.content-area').scrollTop = 0;
     localStorage.setItem('meneki_last_page', String(i));
     clearCanvas();
@@ -672,9 +841,12 @@
     document.getElementById('hint-btn').textContent = hintOn ? '💡 イメージ・ヒント：ON' : '💡 イメージ・ヒント：OFF';
   }
 
-  // --- 落書き機能 ---
-  let penOn = false;
+  // --- 落書きペン・黄色マーカー機能（乗算合成 ＆ マーカーは必ず水平！） ---
+  let activeTool = null; // null | 'pen' | 'marker'
   let drawing = false;
+  let startX = 0;
+  let startY = 0;
+  let savedImage = null;
 
   function resizeCanvas() {
     canvas.width = window.innerWidth;
@@ -682,31 +854,60 @@
   }
   window.addEventListener('resize', resizeCanvas);
 
-  function togglePen() {
-    penOn = !penOn;
-    canvas.classList.toggle('active', penOn);
-    const btn = document.getElementById('pen-btn');
-    btn.classList.toggle('btn-red', penOn);
-    btn.textContent = penOn ? '✏️ 落書き：ON' : '✏️ 落書き：OFF';
+  function toggleTool(tool) {
+    activeTool = (activeTool === tool) ? null : tool;
+    canvas.classList.toggle('active', activeTool !== null);
+
+    const penBtn = document.getElementById('pen-btn');
+    const markerBtn = document.getElementById('marker-btn');
+
+    penBtn.classList.toggle('btn-red', activeTool === 'pen');
+    penBtn.textContent = (activeTool === 'pen') ? '✏️ 落書き：ON' : '✏️ 落書き：OFF';
+
+    markerBtn.classList.toggle('btn-yellow', activeTool === 'marker');
+    markerBtn.textContent = (activeTool === 'marker') ? '🖍 マーカー：ON' : '🖍 マーカー：OFF';
   }
 
   canvas.addEventListener('mousedown', (e) => {
-    if (!penOn) return;
+    if (!activeTool) return;
     drawing = true;
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(e.clientX, e.clientY);
+    startX = e.clientX;
+    startY = e.clientY;
+
+    if (activeTool === 'pen') {
+      ctx.beginPath();
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.moveTo(startX, startY);
+    } else if (activeTool === 'marker') {
+      savedImage = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    }
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (!penOn || !drawing) return;
-    ctx.lineTo(e.clientX, e.clientY);
-    ctx.stroke();
+    if (!activeTool || !drawing) return;
+
+    if (activeTool === 'pen') {
+      ctx.lineTo(e.clientX, e.clientY);
+      ctx.stroke();
+    } else if (activeTool === 'marker') {
+      if (savedImage) ctx.putImageData(savedImage, 0, 0);
+      ctx.beginPath();
+      ctx.strokeStyle = '#fff555';
+      ctx.lineWidth = 22;
+      ctx.lineCap = 'round';
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(e.clientX, startY);
+      ctx.stroke();
+    }
   });
 
-  window.addEventListener('mouseup', () => { drawing = false; });
+  window.addEventListener('mouseup', () => {
+    drawing = false;
+    savedImage = null;
+  });
 
   function clearCanvas() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
